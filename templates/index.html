@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كاشف روابط التصيّد</title>
+<style>
+  body { font-family: Tahoma, Arial, sans-serif; background: #f2f6f7; margin: 0; color: #12203a; }
+  .wrap { max-width: 640px; margin: 40px auto; padding: 0 16px; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  .sub { color: #5b6b7b; margin-bottom: 24px; }
+  .card { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  input[type=text] { width: 100%; box-sizing: border-box; padding: 12px; font-size: 16px;
+                     border: 1px solid #cfd8dc; border-radius: 10px; direction: ltr; }
+  button { margin-top: 12px; width: 100%; padding: 12px; font-size: 16px; border: 0;
+           border-radius: 10px; background: #0d8a8a; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; }
+  label { display: block; margin-top: 10px; font-size: 14px; color: #5b6b7b; }
+  #result { display: none; margin-top: 20px; }
+  .label { font-size: 22px; font-weight: bold; }
+  .bar { height: 14px; background: #e3eaee; border-radius: 8px; overflow: hidden; margin: 10px 0; }
+  .bar div { height: 100%; width: 0; transition: width .4s; }
+  ul { padding: 0; list-style: none; }
+  li { padding: 8px 0; border-bottom: 1px solid #eef2f4; display: flex; gap: 10px; }
+  .pts { font-weight: bold; color: #c62828; min-width: 40px; }
+  .safe { color: #2e7d32; } .warn { color: #ef6c00; } .bad { color: #c62828; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>كاشف روابط التصيّد الاحتيالي</h1>
+  <div class="sub">الصق أي رابط وبنعطيك نسبة الخطورة مع الأسباب</div>
+
+  <div class="card">
+    <input type="text" id="url" placeholder="https://example.com/login">
+    <label><input type="checkbox" id="deep"> فحص عميق (عمر النطاق وشهادة SSL، أبطأ)</label>
+    <button id="btn" onclick="check()">افحص الرابط</button>
+
+    <div id="result">
+      <div class="label" id="verdict"></div>
+      <div class="bar"><div id="fill"></div></div>
+      <div id="scoreText"></div>
+      <ul id="reasons"></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+async function check() {
+  const url = document.getElementById("url").value.trim();
+  const deep = document.getElementById("deep").checked;
+  const btn = document.getElementById("btn");
+  if (!url) return;
+
+  btn.disabled = true;
+  btn.textContent = "جاري الفحص...";
+  try {
+    const res = await fetch("/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, deep })
+    });
+    const r = await res.json();
+    if (r.error) { alert(r.error); return; }
+
+    const cls = r.label === "آمن" ? "safe" : r.label === "مشبوه" ? "warn" : "bad";
+    const color = { safe: "#2e7d32", warn: "#ef6c00", bad: "#c62828" }[cls];
+
+    document.getElementById("result").style.display = "block";
+    const v = document.getElementById("verdict");
+    v.textContent = r.label;
+    v.className = "label " + cls;
+    const fill = document.getElementById("fill");
+    fill.style.width = r.score + "%";
+    fill.style.background = color;
+    document.getElementById("scoreText").textContent = "نسبة الخطورة: " + r.score + " / 100";
+
+    const ul = document.getElementById("reasons");
+    ul.innerHTML = "";
+    if (r.reasons.length === 0) {
+      ul.innerHTML = "<li>ما لقينا أي علامة مشبوهة</li>";
+    }
+    r.reasons.forEach(x => {
+      const li = document.createElement("li");
+      li.innerHTML = '<span class="pts">+' + x.points + "</span><span></span>";
+      li.lastChild.textContent = x.reason;
+      ul.appendChild(li);
+    });
+  } catch (e) {
+    alert("صار خطأ في الاتصال بالسيرفر");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "افحص الرابط";
+  }
+}
+document.getElementById("url").addEventListener("keydown", e => { if (e.key === "Enter") check(); });
+</script>
+</body>
+</html>
