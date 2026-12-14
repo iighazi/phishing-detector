@@ -43,6 +43,9 @@ def score_url(url, deep=False):
         from domain_check import check_domain
 
         d = check_domain(url)
+        if d.get("blocked"):
+            add(0, "تم تخطي الفحص العميق: العنوان داخلي أو غير مسموح")
+            d = {"age_days": 99999, "ssl": {"valid": True, "days_left": 999, "error": None}}
         age = d["age_days"]
         if age is None:
             add(5, "ما قدرنا نعرف عمر النطاق")

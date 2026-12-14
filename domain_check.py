@@ -1,3 +1,4 @@
+import ipaddress
 import socket
 import ssl
 from datetime import datetime, timezone
@@ -7,6 +8,22 @@ import tldextract
 import whois
 
 _extract = tldextract.TLDExtract(suffix_list_urls=())
+
+
+def is_safe_host(host):
+    """يرجع False لو العنوان داخلي (localhost أو شبكة خاصة)."""
+    if not host:
+        return False
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except socket.gaierror:
+        return True  # الاسم ما ينحل، فما فيه شي داخلي نتصل به
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if (ip.is_private or ip.is_loopback or ip.is_link_local
+                or ip.is_reserved or ip.is_multicast or ip.is_unspecified):
+            return False
+    return True
 
 
 def get_domain_age_days(domain):
@@ -45,6 +62,8 @@ def check_domain(url):
     if "://" not in url:
         url = "http://" + url
     host = urlparse(url).hostname or ""
+    if not is_safe_host(host):
+        return {"blocked": True}
     ext = _extract(host)
     domain = ext.top_domain_under_public_suffix if hasattr(
         ext, "top_domain_under_public_suffix"
